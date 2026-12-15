@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Змейка</title>
+<style>
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: #222;
+    color: #fff;
+    font-family: sans-serif;
+  }
+  canvas { background: #000; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<h3>Счёт: <span id="score">0</span></h3>
+<h3>Рекорд: <span id="best">0</span></h3>
+<canvas id="game" width="400" height="400"></canvas>
+<p>Стрелки или WASD</p>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const CELL = 20;
+const COLS = canvas.width / CELL;
+const ROWS = canvas.height / CELL;
+
+let snake, direction, food, score, bonus;
+
+// ===== РЕКОРД: читаем сохранённый рекорд из памяти браузера =====
+// localStorage хранит данные между открытиями страницы.
+// Хранит он только строки, поэтому число получаем через Number(...)
+let best = Number(localStorage.getItem('snakeBest')) || 0;
+document.getElementById('best').textContent = best;
+
+function getFoodPoints() {
+  return 5 + snake.length;
+}
+
+function startGame() {
+  snake = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];
+  direction = {x: 1, y: 0};
+  score = 0;
+  document.getElementById('score').textContent = score;
+  placeFood();
+  bonus = null;
+}
+
+function placeFood() {
+  food = {
+    x: Math.floor(Math.random() * COLS),
+    y: Math.floor(Math.random() * ROWS)
+  };
+}
+
+function maybeSpawnBonus() {
+  if (Math.random() < 0.2) {
+    bonus = {
+      x: Math.floor(Math.random() * COLS),
+      y: Math.floor(Math.random() * ROWS),
+      bornAt: Date.now()
+    };
+  }
+}
+
+// ===== РЕКОРД: если счёт стал больше рекорда — обновляем его =====
+function updateBest() {
+  if (score > best) {
+    best = score;
+    document.getElementById('best').textContent = best;
+    localStorage.setItem('snakeBest', best); // сохраняем на диск браузера
+  }
+}
+
+function tick() {
+  const head = {x: snake[0].x + direction.x, y: snake[0].y + direction.y};
+
+  if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+    return gameOver();
+  }
+  for (const part of snake) {
+    if (part.x === head.x && part.y === head.y) return gameOver();
+  }
+
+  snake.unshift(head);
+
+  if (head.x === food.x && head.y === food.y) {
+    score += getFoodPoints();
+    document.getElementById('score').textContent = score;
+    updateBest(); // РЕКОРД: проверяем сразу при наборе очков
+    placeFood();
+    maybeSpawnBonus();
+  } else {
+    snake.pop();
+  }
+
+  if (bonus && head.x === bonus.x && head.y === bonus.y) {
+    score += 10;
+    document.getElementById('score').textContent = score;
+    updateBest(); // РЕКОРД: очки от бонуса тоже могут побить рекорд
+    bonus = null;
+  }
+
+  if (bonus && Date.now() - bonus.bornAt > 5000) {
+    bonus = null;
+  }
+
+  draw();
+}
+
+function gameOver() {
+  clearInterval(timer);
+  // РЕКОРД: сообщение теперь различает новый рекорд и обычный проигрыш
+  if (score === best && score > 0) {
+    alert('Новый рекорд: ' + score + '!\nИгра запустится заново.');
+  } else {
+    alert('Game Over! Счёт: ' + score + '\nРекорд: ' + best + '\nИгра запустится заново.');
+  }
+  startGame();
+  timer = setInterval(tick, 150);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = 'red';
+  ctx.fillRect(food.x * CELL, food.y * CELL, CELL, CELL);
+
+  if (bonus) {
+    ctx.fillStyle = 'gold';
+    ctx.fillRect(bonus.x * CELL, bonus.y * CELL, CELL, CELL);
+  }
+
+  ctx.fillStyle = 'green';
+  for (const part of snake) {
+    ctx.fillRect(part.x * CELL, part.y * CELL, CELL, CELL);
+  }
+}
+
+document.addEventListener('keydown', event => {
+  const key = event.key.toLowerCase();
+
+  if ((event.key === 'ArrowUp'    || key === 'w') && direction.y !== 1)  direction = {x: 0, y: -1};
+  if ((event.key === 'ArrowDown'  || key === 's') && direction.y !== -1) direction = {x: 0, y: 1};
+  if ((event.key === 'ArrowLeft'  || key === 'a') && direction.x !== 1)  direction = {x: -1, y: 0};
+  if ((event.key === 'ArrowRight' || key === 'd') && direction.x !== -1) direction = {x: 1, y: 0};
+});
+
+startGame();
+let timer = setInterval(tick, 150);
+</script>
+
+</body>
+</html>
